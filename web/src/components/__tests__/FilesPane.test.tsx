@@ -244,6 +244,26 @@ describe("FilesPane", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: ".env" })).toBeNull());
   });
 
+  it("reloads the remounted pane's project index when a move lands", async () => {
+    editingOn();
+    let settle!: (result: { ok: boolean }) => void;
+    vi.spyOn(api, "moveSessionEntry").mockReturnValue(new Promise((r) => (settle = r)));
+    const { unmount } = render(<FilesPane sessionId="s18" onOpenFile={vi.fn()} />);
+    fireEvent.keyDown(await screen.findByRole("button", { name: "src" }), { key: "F2" });
+    fireEvent.change(screen.getByRole("textbox", { name: "New name" }), { target: { value: "lib" } });
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "New name" }), { key: "Enter" });
+
+    // The sheet closes and reopens while the Daemon moves the closed folder.
+    unmount();
+    render(<FilesPane sessionId="s18" onOpenFile={vi.fn()} />);
+    await screen.findByRole("button", { name: "src" });
+    vi.mocked(api.listSessionDir).mockResolvedValue(listing([{ name: "lib", kind: "dir" }]));
+    indexed = ["lib/new.rs"];
+    await act(async () => settle({ ok: true }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Filter files" }), { target: { value: "new" } });
+    expect(await screen.findByRole("button", { name: "lib/new.rs" })).toBeTruthy();
+  });
+
   it("drops a listing still loading for a folder a refresh closed", async () => {
     render(<FilesPane sessionId="s10" onOpenFile={vi.fn()} />);
     const base = vi.mocked(api.listSessionDir).getMockImplementation()!;

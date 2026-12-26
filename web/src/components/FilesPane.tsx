@@ -54,6 +54,8 @@ const indent = (depth: number) => ({ paddingLeft: `${depth * 16 + 12}px` });
 const MAX_MATCHES = 500;
 /** The filter per Session for this page load, kept like the open folders when a phone switches views. */
 const filterBySession = new Map<string, string>();
+/** The mounted panes' project index reloads per session: a move or delete can land after its pane remounted. */
+const indexReloads = new Map<string, Set<() => void>>();
 
 /** Whether `path`'s row may still appear: a folder on its way down is open and loading. */
 function mayStillList(path: string, rows: TreeRow[], status: (dir: string) => string | null) {
@@ -89,6 +91,16 @@ function ProjectTree({
     useFileTree(sessionId);
   // Unopened folders are searched through the project index, which skips hidden and ignored files.
   const index = useFilesIndex(sessionId);
+  const { reload: reloadIndex } = index;
+  useEffect(() => {
+    const reloads = indexReloads.get(sessionId) ?? new Set();
+    indexReloads.set(sessionId, reloads.add(reloadIndex));
+    return () => {
+      reloads.delete(reloadIndex);
+      if (!reloads.size) indexReloads.delete(sessionId);
+    };
+  }, [sessionId, reloadIndex]);
+  const reloadIndexes = () => indexReloads.get(sessionId)?.forEach((reload) => reload());
   const [filter, setFilterState] = useState(() => filterBySession.get(sessionId) ?? "");
   const setFilter = (value: string) => {
     filterBySession.set(sessionId, value);
@@ -198,11 +210,11 @@ function ProjectTree({
     if (!result.ok) {
       // A lost response may hide a move that happened.
       refresh();
-      index.reload();
+      reloadIndexes();
       return fail(`move ${from}`, result.error);
     }
     const discarded = settleEdits(from, consent);
-    index.reload();
+    reloadIndexes();
     relocate(from, to);
     load(parentOf(from));
     load(parentOf(to));
@@ -242,11 +254,11 @@ function ProjectTree({
     if (!result.ok) {
       // A folder may be partly removed before the failure.
       refresh();
-      index.reload();
+      reloadIndexes();
       return fail(`delete ${row.path}`, result.error);
     }
     const discarded = settleEdits(row.path, consent);
-    index.reload();
+    reloadIndexes();
     relocate(row.path, null);
     load(parentOf(row.path));
     if (discarded) onEntryDeleted?.(row.path);
