@@ -133,12 +133,15 @@ function ProjectTree({
   const query = filter.trim().toLowerCase();
   const matches: TreeRow[] = useMemo(() => {
     if (!query) return [];
-    const known = new Set(loaded.map((entry) => entry.path));
-    // A folder listed in full since the index answers for what is below it: the agent may have moved it away.
+    const known = new Map(loaded.map((entry) => [entry.path, entry.kind]));
+    // A folder listed in full since the index answers for what is below it: the agent may have moved it away, or
+    // replaced a folder on the way with a file.
     const gone = (path: string) => {
       const parts = path.split("/");
       return parts.some(
-        (_, i) => listedSince(parts.slice(0, i).join("/"), index.at) && !known.has(parts.slice(0, i + 1).join("/")),
+        (_, i) =>
+          listedSince(parts.slice(0, i).join("/"), index.at) &&
+          (i === parts.length - 1 || known.get(parts.slice(0, i + 1).join("/")) !== "dir"),
       );
     };
     return [
