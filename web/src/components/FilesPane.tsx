@@ -267,12 +267,17 @@ function ProjectTree({
     return other !== null;
   };
 
+  // Lists again the folders that show `path` and the changes above it.
+  const relist = (path: string) => {
+    for (const folder of new Set([parentOf(path), ...changedAt(sessionId, path).map((c) => parentOf(c.path))]))
+      load(folder);
+  };
+
   // Picked from a row a change has since replaced, or changed while a dialog, rename or drag was open.
   const changedSincePicked = (path: string, picked: number) => {
     if (!stale(path) && !changedSince(sessionId, path, picked)) return false;
     toastBus.handler?.error(`${path} changed since you picked it. Check it and try again.`);
-    for (const folder of new Set([parentOf(path), ...changedAt(sessionId, path).map((c) => parentOf(c.path))]))
-      load(folder);
+    relist(path);
     return true;
   };
 
@@ -285,7 +290,11 @@ function ProjectTree({
       const kind = kinds.get(dir);
       if (kind === "symlink") return `${dir} is a link, which the tree does not follow. Choose a folder it lists.`;
       if (kind === "file") return `${dir} is a file, not a folder. Choose another name.`;
-      if (kind === "dir" || (kind === undefined && listingAt(dir) !== null)) continue;
+      if (kind === "dir" || (kind === undefined && listingAt(dir) !== null)) {
+        if (!stale(dir)) continue;
+        relist(dir);
+        return `${dir} changed since the tree listed it. Check it and try again.`;
+      }
       const parent = parentOf(dir);
       const named = parent || "the project folder";
       const shown = status(parent);

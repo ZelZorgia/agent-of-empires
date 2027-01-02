@@ -269,8 +269,9 @@ test("a Diff pick renamed in the tree follows the rename when the diff list show
   await page.getByRole("textbox", { name: "New name" }).press("Enter");
   await expect.poll(() => renamed).toBe(true);
   await page.waitForResponse((r) => r.url().endsWith("/diff/files"), { timeout: 15_000 });
-  // Two frames for React to render the poll's list before the move answers.
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  // The Diff list shows the poll's answer, so App has it before the move answers.
+  await page.getByTestId("pane-tab-diff").click();
+  await expect(page.getByRole("button", { name: "b.rs" })).toBeVisible();
   held.resolve();
   await expect(page.getByTestId("main-view-tabs")).toContainText("b.rs");
 });

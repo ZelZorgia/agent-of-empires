@@ -220,6 +220,13 @@ describe("FilesPane", () => {
     expect(api.listSessionDir).not.toHaveBeenCalledWith("s45", "old");
     expect(screen.queryByRole("button", { name: "old/notes.txt" })).toBeNull();
     expect(del).not.toHaveBeenCalled();
+    // Nor does a typed path go through it.
+    const create = vi.spyOn(api, "createSessionEntry");
+    fireEvent.click(screen.getByRole("button", { name: "New file" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "File name" }), { target: { value: "old/x.txt" } });
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "File name" }), { key: "Enter" });
+    expect(error).toHaveBeenLastCalledWith("old changed since the tree listed it. Check it and try again.");
+    expect(create).not.toHaveBeenCalled();
   });
 
   it("offers no action on a row a finished change has replaced while its folder lists again", async () => {
