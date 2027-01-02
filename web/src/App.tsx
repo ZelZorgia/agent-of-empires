@@ -2118,7 +2118,7 @@ function AppContent({
     [activeSessionIdRef, treeSessionId],
   );
 
-  const treeFolderOf = useCallback((repoName: string) => repoFolder(activeSession, repoName), [activeSession]);
+  const treeFolderOf = useCallback((repoName?: string) => repoFolder(activeSession, repoName), [activeSession]);
   const selectedTreePath = selectedFile && treePathOf(selectedFile, treeFolderOf);
 
   // The tree file whose opening closed the Files sheet, so Back on it reopens the sheet.

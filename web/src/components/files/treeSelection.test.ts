@@ -19,13 +19,18 @@ const session = {
     { name: "far", source_path: "/src/far", branch: "b", worktree_path: "/elsewhere/far" },
   ],
 };
-const folderOf = (repoName: string) => repoFolder(session, repoName);
+const folderOf = (repoName?: string) => repoFolder(session, repoName);
 
 describe("tree selection", () => {
   it("names a Workspace Diff pick by its path in the Files tree", () => {
     expect(treePathOf({ path: "a.rs", repoName: "api" }, folderOf)).toBe("api/a.rs");
     expect(treePathOf({ path: "a.rs", repoName: "far" }, folderOf)).toBeNull();
-    expect(treePathOf({ path: "a.rs" }, folderOf)).toBe("a.rs");
+    // Unnamed, it is the Daemon's default repo, the first member; a file the tree opened is the session root's.
+    expect(treePathOf({ path: "a.rs" }, folderOf)).toBe("api/a.rs");
+    expect(treePathOf({ path: "a.rs", external: true }, folderOf)).toBe("a.rs");
+    expect(treePathOf({ path: "a.rs" }, (name) => repoFolder({ project_path: "/p", workspace_repos: [] }, name))).toBe(
+      "a.rs",
+    );
     // Its own row returns to the Diff showing it rather than opening the file viewer.
     expect(reopenedSelection({ path: "a.rs", repoName: "api" }, "api/a.rs", folderOf)).toBe("diff");
     expect(reopenedSelection({ path: "a.rs", external: true }, "a.rs", folderOf)).toBe("tree");
@@ -48,6 +53,8 @@ describe("tree selection", () => {
       { path: "src/a.rs", repoName: undefined, external: true, kept: true },
     ],
     ["from the root", { path: "a.rs", external: true }, "a.rs", "b.rs", { path: "b.rs", external: true, kept: true }],
+    ["unnamed, in the default repo", { path: "src/a.rs" }, "api/src", "api/lib", { path: "lib/a.rs", kept: true }],
+    ["unnamed, when the root's file of that name moves", { path: "src/a.rs" }, "src", "lib", { path: "src/a.rs" }],
     [
       "another repo's file of that name",
       { path: "src/a.rs", repoName: "api" },
@@ -66,6 +73,11 @@ describe("tree selection", () => {
     ["another folder", "lib", false],
   ])("closes a file opened through a link when %s is deleted, and only then", (_, entry, closed) => {
     expect(deletedBy({ path: "link/a.rs", external: true }, entry, folderOf, "src/a.rs")).toBe(closed);
+  });
+
+  it("closes an unnamed Workspace Diff pick when its default repo's file is deleted, not the root's", () => {
+    expect(deletedBy({ path: "src/a.rs" }, "api/src/a.rs", folderOf, null)).toBe(true);
+    expect(deletedBy({ path: "src/a.rs" }, "src/a.rs", folderOf, null)).toBe(false);
   });
 
   it("uses a viewer's resolved tree path only for the opening it read", () => {
@@ -109,7 +121,7 @@ describe("tree selection", () => {
   });
 
   it("counts what the person opened or showed, not the tree following a move or closing a deleted file", () => {
-    const file = { path: "a.rs" };
+    const file = { path: "a.rs", external: true };
     const was = { file, fileShown: true, view: "files", session: "a" };
     const moved = movedSelection(file, "a.rs", "b.rs", folderOf);
     expect(navigated(was, { ...was, file: moved }, false)).toBe(false);

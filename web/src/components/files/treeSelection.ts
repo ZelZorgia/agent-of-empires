@@ -9,40 +9,42 @@ interface Selection {
   external?: boolean;
 }
 
-/** Where a Workspace repo sits in the Files tree, which lists the session root; null outside it. */
+/**
+ * Where a Workspace repo sits in the Files tree, which lists the session root; null outside it. An unnamed repo is
+ * the first Workspace member, as the Daemon's Diff reads it, or the session root ("") outside a Workspace.
+ */
 export function repoFolder(
   session: Pick<SessionResponse, "project_path" | "workspace_repos"> | undefined,
-  repoName: string,
+  repoName?: string,
 ): string | null {
+  const name = repoName ?? session?.workspace_repos[0]?.name;
+  if (name === undefined) return "";
   const root = session?.project_path.replace(/\/+$/, "");
-  const checkout = session?.workspace_repos.find((repo) => repo.name === repoName)?.worktree_path.replace(/\/+$/, "");
+  const checkout = session?.workspace_repos.find((repo) => repo.name === name)?.worktree_path.replace(/\/+$/, "");
   return root && checkout?.startsWith(`${root}/`) ? checkout.slice(root.length + 1) : null;
 }
 
+/** A repo's folder in the Files tree, as `repoFolder` gives it for the active Session. */
+type FolderOf = (repoName?: string) => string | null;
+
 /** The selection's path in the Files tree, or null for a repo the tree does not hold. */
-export function treePathOf(file: Selection, folderOf: (repoName: string) => string | null): string | null {
-  if (!file.repoName) return file.path;
-  const folder = folderOf(file.repoName);
-  return folder === null ? null : `${folder}/${file.path}`;
+export function treePathOf(file: Selection, folderOf: FolderOf): string | null {
+  const folder = file.external ? "" : folderOf(file.repoName);
+  if (folder === null) return null;
+  return folder ? `${folder}/${file.path}` : file.path;
 }
 
 /**
  * The selection once the tree moved `from` to `to`. Kept, so a Diff pick is not closed for missing from a
  * diff list that has not caught up; a file moved out of its repo opens from the session root.
  */
-export function movedSelection<T extends Selection>(
-  file: T,
-  from: string,
-  to: string,
-  folderOf: (repoName: string) => string | null,
-): T {
+export function movedSelection<T extends Selection>(file: T, from: string, to: string, folderOf: FolderOf): T {
   const path = treePathOf(file, folderOf);
   if (path === null || !isWithin(from, path)) return file;
   const next = to + path.slice(from.length);
-  if (!file.repoName) return followUp({ ...file, path: next, kept: true });
-  const folder = folderOf(file.repoName);
-  if (folder !== null && next.startsWith(`${folder}/`))
-    return followUp({ ...file, path: next.slice(folder.length + 1), kept: true });
+  const folder = file.external ? "" : folderOf(file.repoName);
+  if (!folder) return followUp({ ...file, path: next, kept: true });
+  if (next.startsWith(`${folder}/`)) return followUp({ ...file, path: next.slice(folder.length + 1), kept: true });
   return followUp({ ...file, path: next, repoName: undefined, external: true, kept: true });
 }
 
@@ -86,23 +88,13 @@ export function resolvedTreePath(file: Selection, seen: ResolvedTreePath | null)
 }
 
 /** Whether deleting tree entry `entry` removes the selection: its own path, or the tree path it resolved to. */
-export function deletedBy(
-  file: Selection,
-  entry: string,
-  folderOf: (repoName: string) => string | null,
-  resolved: string | null,
-): boolean {
+export function deletedBy(file: Selection, entry: string, folderOf: FolderOf, resolved: string | null): boolean {
   const path = treePathOf(file, folderOf);
   return (path !== null && isWithin(entry, path)) || (resolved !== null && isWithin(entry, resolved));
 }
 
 /** Whether moving `from` leaves the selection behind: the tree path it resolved to moves, but its own path stays. */
-export function movedAway(
-  file: Selection,
-  from: string,
-  folderOf: (repoName: string) => string | null,
-  resolved: string | null,
-): boolean {
+export function movedAway(file: Selection, from: string, folderOf: FolderOf, resolved: string | null): boolean {
   const path = treePathOf(file, folderOf);
   return resolved !== null && isWithin(from, resolved) && !(path !== null && isWithin(from, path));
 }
@@ -111,11 +103,7 @@ export function movedAway(
  * Whether opening tree row `path` returns to the open file instead: "tree" for a file the viewer shows, "diff"
  * for a Diff pick, which stays in Diff; null for another file.
  */
-export function reopenedSelection(
-  file: Selection | null,
-  path: string,
-  folderOf: (repoName: string) => string | null,
-): "tree" | "diff" | null {
+export function reopenedSelection(file: Selection | null, path: string, folderOf: FolderOf): "tree" | "diff" | null {
   if (!file || treePathOf(file, folderOf) !== path) return null;
   return file.external ? "tree" : "diff";
 }
