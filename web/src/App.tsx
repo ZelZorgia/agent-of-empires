@@ -2126,16 +2126,23 @@ function AppContent({
   const clearTreeFocus = useCallback(() => setTreeFocusPath(null), []);
 
   // Each change of the open file, of the main tab shown or of a phone's view, and the open file's own row showing it
-  // again, counts as an opening; the tree following a move or closing a deleted file does not.
+  // again, counts as an opening; the tree following a move, closing a deleted file, or a pick leaving the diff list
+  // does not.
   const [openings] = useState(openingGate);
   const closedByTree = useRef(false);
-  const shown = useRef<Shown>({ file: selectedFile, fileShown, view: agentView, session: activeSessionId });
+  const shown = useRef<Shown & { file: typeof selectedFile }>({
+    file: selectedFile,
+    fileShown,
+    view: agentView,
+    session: activeSessionId,
+  });
   useEffect(() => {
     const now = { file: selectedFile, fileShown, view: agentView, session: activeSessionId };
-    if (navigated(shown.current, now, closedByTree.current)) openings.opened();
+    const closedForUs = closedByTree.current || diffSelectionStale(shown.current.file, diffFilesLoading, diffFiles);
+    if (navigated(shown.current, now, closedForUs)) openings.opened();
     shown.current = now;
     closedByTree.current = false;
-  }, [openings, selectedFile, fileShown, agentView, activeSessionId]);
+  }, [openings, selectedFile, fileShown, agentView, activeSessionId, diffFilesLoading, diffFiles]);
 
   // The `/file` viewer resolves tree paths against the session root.
   const handleOpenProjectFile = useCallback(
