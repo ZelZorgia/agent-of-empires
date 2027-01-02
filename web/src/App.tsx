@@ -42,6 +42,7 @@ import { SETTINGS_BACK_EVENT, settingsSubPageOf, type SettingsSubPage } from "./
 import { IDLE_DECAY_WINDOW_MS } from "./lib/session";
 import { linkPeerAccess, linkPeerTitle } from "./lib/aoeTools";
 import { diffSelectionStale, keptSelectionListed, selectedFileRevision } from "./lib/diffSelection";
+import { overlapping } from "./lib/treeChanges";
 import { lazyView, withOpener } from "./lib/lazyView";
 import { CloseOnEscape } from "./components/diff/comments/CloseOnEscape";
 import { useSessions } from "./hooks/useSessions";
@@ -1388,7 +1389,10 @@ function AppContent({
   // Inline derivation for diffFiles validation: clear a stale diff-list
   // selection. The staleness rule (cited and kept exemptions, path+repo match) lives in
   // diffSelectionStale so it can be unit-tested. See #1810.
-  if (activeSessionId && diffSelectionStale(selectedFile, diffFilesLoading, diffFiles)) {
+  // A pick a tree change is moving stays until that change lands, which follows it or leaves it to this check.
+  const pickTreePath = selectedFile && treePathOf(selectedFile, (name) => repoFolder(activeSession, name));
+  const pickMoving = !!activeSessionId && !!pickTreePath && overlapping(activeSessionId, [pickTreePath]) !== null;
+  if (activeSessionId && !pickMoving && diffSelectionStale(selectedFile, diffFilesLoading, diffFiles)) {
     setSelectedFile(null);
   } else if (selectedFile && keptSelectionListed(selectedFile, diffFilesLoading, diffFiles)) {
     // The same copy for the Agent tab keeps its identity check with the selection.

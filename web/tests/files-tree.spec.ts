@@ -235,6 +235,46 @@ for (const change of ["deleted", "renamed"] as const) {
   });
 }
 
+test("a Diff pick renamed in the tree follows the rename when the diff list shows it first", async ({ page }) => {
+  await mockTerminalApis(page);
+  await openPanelsByDefault(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.addInitScript(() =>
+    window.localStorage.setItem("aoe-web-settings", JSON.stringify({ fileEditing: true })),
+  );
+  // The agent's untracked a.rs: once renamed on disk, a poll lists only where the rename put it.
+  let renamed = false;
+  await mockDiffFiles(page, () => diffFilesResponse([{ path: renamed ? "b.rs" : "a.rs", status: "untracked" }]));
+  await page.route(/\/api\/sessions\/[^/]+\/diff\/file\?/, (r) =>
+    r.fulfill({ json: diffFileResponse({ path: "a.rs", status: "untracked" }, "", "a\n") }),
+  );
+  await page.route("**/api/sessions/*/files?*", (r) =>
+    r.fulfill({ json: { entries: [{ name: "a.rs", kind: "file" }], truncated: false } }),
+  );
+  const held = Promise.withResolvers<void>();
+  await page.route("**/api/sessions/*/files/move", async (r) => {
+    renamed = true;
+    await held.promise;
+    await r.fulfill({ status: 204 });
+  });
+
+  await page.goto("/session/pinch-test");
+  await page.getByTestId("pane-tab-diff").click();
+  await page.getByRole("button", { name: "a.rs" }).click();
+  await expect(page.getByTestId("main-view-tabs")).toContainText("a.rs");
+  await page.getByTestId("pane-menu-toggle").click();
+  await page.getByTestId("pane-toggle-files").click();
+  await page.getByRole("button", { name: "a.rs", exact: true }).press("F2");
+  await page.getByRole("textbox", { name: "New name" }).fill("b.rs");
+  await page.getByRole("textbox", { name: "New name" }).press("Enter");
+  await expect.poll(() => renamed).toBe(true);
+  await page.waitForResponse((r) => r.url().endsWith("/diff/files"), { timeout: 15_000 });
+  // Two frames for React to render the poll's list before the move answers.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  held.resolve();
+  await expect(page.getByTestId("main-view-tabs")).toContainText("b.rs");
+});
+
 // The project files viewers read, in order.
 function filesRead(page: Page) {
   const read: string[] = [];
