@@ -3253,9 +3253,10 @@ function AppContent({
                 diffComments.setOutroDraft("");
               }
               setSendDialogOpen(false);
-              // Close the diff viewer to show the agent transcript or terminal
-              // after dispatching feedback. The file remains in the diff list.
-              closeFile();
+              // Show the agent after dispatching feedback: close a Diff pick, which stays in the diff list, but
+              // keep a file the tree opened, and its edits, behind the Agent tab.
+              if (selectedFile?.fromTree) setAgentTabFor(selectedFile);
+              else closeFile();
               toastBus.handler?.info("Comments sent to agent");
             }}
           />
