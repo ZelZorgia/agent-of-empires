@@ -54,11 +54,12 @@ export function followUp<T extends object>(file: T): T {
   return file;
 }
 
-/** What the main area shows: the open file, whether its tab or the Agent's is in front, and a phone's view. */
+/** What the main area shows: the open file, whether its tab or the Agent's is in front, a phone's view, and whose Session. */
 export interface Shown {
   file: object | null;
   fileShown: boolean;
   view: string;
+  session: string | null;
 }
 
 /** Whether the main area changed by the person's doing, not by the tree following a move or closing what it deleted. */
@@ -67,7 +68,8 @@ export function navigated(was: Shown, now: Shown, closedByTree: boolean): boolea
   return (
     (was.file !== now.file && !byTree) ||
     (was.fileShown !== now.fileShown && !(now.file === null && closedByTree)) ||
-    was.view !== now.view
+    was.view !== now.view ||
+    was.session !== now.session
   );
 }
 

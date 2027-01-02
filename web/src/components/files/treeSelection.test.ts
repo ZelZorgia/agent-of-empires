@@ -110,7 +110,7 @@ describe("tree selection", () => {
 
   it("counts what the person opened or showed, not the tree following a move or closing a deleted file", () => {
     const file = { path: "a.rs" };
-    const was = { file, fileShown: true, view: "files" };
+    const was = { file, fileShown: true, view: "files", session: "a" };
     const moved = movedSelection(file, "a.rs", "b.rs", folderOf);
     expect(navigated(was, { ...was, file: moved }, false)).toBe(false);
     expect(navigated(was, { ...was, file: followUp({ ...file, kept: false }) }, false)).toBe(false);
@@ -120,5 +120,7 @@ describe("tree selection", () => {
     expect(navigated(was, { ...was, file: { path: "c.rs" } }, false)).toBe(true);
     expect(navigated({ ...was, file: moved }, { ...was, file: moved, fileShown: false }, false)).toBe(true);
     expect(navigated(was, { ...was, view: "diff" }, false)).toBe(true);
+    // Another Session, also on the way back to this one: its file, tab and view may all look the same.
+    expect(navigated(was, { ...was, session: "b" }, false)).toBe(true);
   });
 });

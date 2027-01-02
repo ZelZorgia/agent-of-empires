@@ -348,7 +348,7 @@ for (const [way, before, after] of [
   });
 }
 
-test("a new file that lands after a Session switch does not open in the new Session", async ({ page }) => {
+test("a new file that lands after a Session switch, or a switch and back, does not open", async ({ page }) => {
   await mockTerminalApis(page);
   await mockSessionsList(page, () => ["one", "two"].map((id) => ({ id, title: id, project_path: "/tmp/project" })));
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -372,13 +372,13 @@ test("a new file that lands after a Session switch does not open in the new Sess
   await newFile(page, "new.rs");
   await clickSidebarSession(page, "two");
   await expect(page).toHaveURL(/\/session\/two/);
+  await clickSidebarSession(page, "one");
+  await expect(page).toHaveURL(/\/session\/one/);
 
   const answered = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/files"));
   created.resolve();
   await answered;
   await expect(page.getByTestId("main-view-tabs")).toHaveCount(0);
-  await page.getByTestId("pane-menu-toggle").click();
-  await page.getByTestId("pane-toggle-files").click();
   await newFile(page, "later.rs");
   await expect(page.getByTestId("main-view-tabs")).toContainText("later.rs");
   await expect.poll(() => read).toEqual(["later.rs"]);
