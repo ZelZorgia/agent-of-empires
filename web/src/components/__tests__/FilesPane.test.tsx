@@ -161,12 +161,12 @@ describe("FilesPane", () => {
     expect(screen.queryByRole("button", { name: `${folder}/notes.txt` })).toBeNull();
   });
 
-  it("does not carry an open folder moved through a link to a folder, whose entries no draft is keyed by", async () => {
+  it("does not carry an open folder into a folder the tree has not listed", async () => {
     editingOn();
     vi.mocked(api.listSessionDir).mockImplementation(async (_id, path) =>
       path === ""
         ? listing([
-            { name: "link", kind: "symlink" },
+            { name: "docs", kind: "dir" },
             { name: "a", kind: "dir" },
           ])
         : listing([{ name: "f.txt", kind: "file" }]),
@@ -176,10 +176,10 @@ describe("FilesPane", () => {
     render(<FilesPane sessionId="s36" onOpenFile={vi.fn()} onEntryMoved={onEntryMoved} />);
     fireEvent.click(await screen.findByRole("button", { name: "a" }));
     fireEvent.keyDown(await screen.findByRole("button", { name: "a" }), { key: "F2" });
-    fireEvent.change(screen.getByRole("textbox", { name: "New name" }), { target: { value: "link/a" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "New name" }), { target: { value: "docs/a" } });
     fireEvent.keyDown(screen.getByRole("textbox", { name: "New name" }), { key: "Enter" });
-    await waitFor(() => expect(onEntryMoved).toHaveBeenCalledWith("a", "link/a"));
-    expect(api.listSessionDir).not.toHaveBeenCalledWith("s36", "link/a");
+    await waitFor(() => expect(onEntryMoved).toHaveBeenCalledWith("a", "docs/a"));
+    expect(api.listSessionDir).not.toHaveBeenCalledWith("s36", "docs/a");
   });
 
   it("finds a file created by a typed path in a folder never opened", async () => {
@@ -278,6 +278,37 @@ describe("FilesPane", () => {
     await waitFor(() => expect(onEntryMoved).toHaveBeenCalled());
     fireEvent.keyDown(screen.getByRole("button", { name: "src" }), { key: "F2" });
     expect(screen.getByRole("textbox", { name: "New name" })).toBeTruthy();
+  });
+
+  it("moves only through folders the tree listed as folders, never through a link to one", async () => {
+    editingOn();
+    vi.mocked(api.listSessionDir).mockImplementation(async (_id, path) =>
+      listing(
+        path === ""
+          ? [
+              { name: "alias", kind: "symlink" },
+              { name: "docs", kind: "dir" },
+              { name: "note.txt", kind: "file" },
+            ]
+          : [],
+      ),
+    );
+    const move = vi.spyOn(api, "moveSessionEntry").mockResolvedValue({ ok: true });
+    const error = vi.fn();
+    toastBus.handler = { error } as unknown as ToastApi;
+    render(<FilesPane sessionId="s44" onOpenFile={vi.fn()} />);
+    const rename = async (to: string) => {
+      fireEvent.keyDown(await screen.findByRole("button", { name: "note.txt" }), { key: "F2" });
+      fireEvent.change(screen.getByRole("textbox", { name: "New name" }), { target: { value: to } });
+      fireEvent.keyDown(screen.getByRole("textbox", { name: "New name" }), { key: "Enter" });
+    };
+    await rename("alias/note.txt");
+    expect(error).toHaveBeenLastCalledWith("alias is a link to a folder. Move into the folder it points to.");
+    await rename("docs/sub/note.txt");
+    expect(error).toHaveBeenLastCalledWith("Open docs/sub first, so the tree can check where the move lands.");
+    expect(move).not.toHaveBeenCalled();
+    await rename("docs/note.txt");
+    await waitFor(() => expect(move).toHaveBeenCalledWith("s44", "note.txt", "docs/note.txt"));
   });
 
   it("queues a change behind the one before it, and refuses one on what that change moves in or away", async () => {

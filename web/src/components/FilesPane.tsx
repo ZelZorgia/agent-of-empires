@@ -208,6 +208,7 @@ function ProjectTree({
         : `Couldn't ${verb} ${path}: ${result.error ?? "it was refused."}`,
     );
 
+  const kinds = useMemo(() => new Map(loaded.map((entry) => [entry.path, entry.kind])), [loaded]);
   const writable = (path: string) => canEdit && !isGitPath(path);
   // Listed before a change there was answered, a row may show what that change moved away or replaced.
   const stale = (path: string) => changedAt(sessionId, path).some((at) => (listingAt(parentOf(path)) ?? -1) < at);
@@ -272,8 +273,23 @@ function ProjectTree({
     return true;
   };
 
+  // The Daemon moves through a link to a folder into where it points, which paths in this tree cannot follow, so a
+  // change there could pass for one elsewhere. A destination needs every folder on its way listed as a folder.
+  const unlistedWay = (to: string) => {
+    const parts = to.split("/").slice(0, -1);
+    for (let i = 0; i < parts.length; i++) {
+      const dir = parts.slice(0, i + 1).join("/");
+      const kind = kinds.get(dir);
+      if (kind === "symlink") return `${dir} is a link to a folder. Move into the folder it points to.`;
+      if (kind !== "dir") return `Open ${dir} first, so the tree can check where the move lands.`;
+    }
+    return null;
+  };
+
   const move = async (from: string, to: string, picked: number) => {
     if (!writable(from) || from === to || busy(from, to) || changedSincePicked(from, picked)) return;
+    const refusal = unlistedWay(to);
+    if (refusal) return void toastBus.handler?.error(refusal);
     const edits = unsavedEdits(from);
     if (edits === "saving" || (edits && !window.confirm(`Discard unsaved file changes in ${from}?`))) return;
     const consent = fileEditsConsent(sessionId, from);
