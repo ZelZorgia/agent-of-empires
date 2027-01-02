@@ -291,7 +291,7 @@ function ProjectTree({
       const shown = status(parent);
       if (shown === null) return `There is no folder ${dir}. Create it first, then try again.`;
       if (shown === "truncated")
-        return `${named} lists only its first entries, so the tree cannot check ${dir}. Choose a folder it lists.`;
+        return `${parent || "The project folder"} lists only its first entries, so the tree cannot check ${dir}. Choose a folder it lists.`;
       if (shown === "error" || !parent)
         return `The tree could not load ${named} yet, so it cannot check where this lands. Try again once it loads.`;
       return `Open ${parent} first, so the tree can check where this lands.`;
