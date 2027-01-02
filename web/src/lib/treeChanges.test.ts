@@ -86,7 +86,7 @@ it("says a change is overdue only while the Daemon has not answered it, and reco
   await vi.advanceTimersByTimeAsync(2 * WRITE_RECEIPT_DEADLINE_MS);
   expect(slowApply).not.toHaveBeenCalled();
   expect(late).toHaveBeenCalledTimes(1);
-  expect(changedAt("s4", "q")).toEqual([1000]);
-  expect(changedAt("s4", "w/x")).toHaveLength(1);
+  expect(changedAt("s4", "q")).toEqual([{ path: "q", at: 1000 }]);
+  expect(changedAt("s4", "w/x")).toEqual([{ path: "w", at: expect.any(Number) }]);
   expect(changedAt("s4", "a")).toEqual([]);
 });

@@ -31,13 +31,13 @@ export function changedSince(sessionId: string, path: string, seen: number): boo
 }
 
 /**
- * When the Daemon answered changes on `path` or a folder holding it: a listing of its folder from before may show what
- * they moved away or replaced. A change below it leaves its own entry as it was.
+ * Which of `path` and the folders holding it the Daemon changed, and when: a listing of that entry's folder from
+ * before may show what it moved away or replaced. A change below `path` leaves its own entry as it was.
  */
-export function changedAt(sessionId: string, path: string): number[] {
-  return (answered.get(sessionId) ?? [])
-    .filter((change) => change.paths.some((other) => isWithin(other, path)))
-    .map((change) => change.at);
+export function changedAt(sessionId: string, path: string): { path: string; at: number }[] {
+  return (answered.get(sessionId) ?? []).flatMap((change) =>
+    change.paths.filter((other) => isWithin(other, path)).map((other) => ({ path: other, at: change.at })),
+  );
 }
 
 /**

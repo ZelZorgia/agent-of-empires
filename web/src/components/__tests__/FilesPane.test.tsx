@@ -192,6 +192,36 @@ describe("FilesPane", () => {
     expect(await screen.findByRole("button", { name: "docs/new.txt" })).toBeTruthy();
   });
 
+  it("lists no folder row a finished change replaced, by click or ArrowRight, until its folder lists again", async () => {
+    editingOn();
+    let roots = 0;
+    vi.mocked(api.listSessionDir).mockImplementation((_id, path) =>
+      path === "" && ++roots > 1
+        ? new Promise(() => {})
+        : Promise.resolve(
+            listing(path === "" ? [{ name: "old", kind: "dir" }] : [{ name: "notes.txt", kind: "file" }]),
+          ),
+    );
+    vi.spyOn(api, "moveSessionEntry").mockResolvedValue({ ok: true });
+    const del = vi.spyOn(api, "deleteSessionEntry").mockResolvedValue({ ok: true });
+    const error = vi.fn();
+    toastBus.handler = { error } as unknown as ToastApi;
+    render(<FilesPane sessionId="s45" onOpenFile={vi.fn()} />);
+    fireEvent.keyDown(await screen.findByRole("button", { name: "old" }), { key: "F2" });
+    fireEvent.change(screen.getByRole("textbox", { name: "New name" }), { target: { value: "new" } });
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "New name" }), { key: "Enter" });
+    // Answered; the root's new listing is held, so `old` still shows, and a link may have taken its place.
+    await waitFor(() => expect(roots).toBeGreaterThan(1));
+    fireEvent.click(screen.getByRole("button", { name: "old" }));
+    fireEvent.keyDown(screen.getByRole("button", { name: "old" }), { key: "ArrowRight" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "old" }), { key: "Delete" });
+    expect(error).toHaveBeenCalledTimes(2);
+    expect(error).toHaveBeenLastCalledWith("old changed since you picked it. Check it and try again.");
+    expect(api.listSessionDir).not.toHaveBeenCalledWith("s45", "old");
+    expect(screen.queryByRole("button", { name: "old/notes.txt" })).toBeNull();
+    expect(del).not.toHaveBeenCalled();
+  });
+
   it("offers no action on a row a finished change has replaced while its folder lists again", async () => {
     editingOn();
     let roots = 0;

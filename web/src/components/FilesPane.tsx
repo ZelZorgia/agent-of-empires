@@ -210,8 +210,10 @@ function ProjectTree({
 
   const kinds = useMemo(() => new Map(loaded.map((entry) => [entry.path, entry.kind])), [loaded]);
   const writable = (path: string) => canEdit && !isGitPath(path);
-  // Listed before a change there was answered, a row may show what that change moved away or replaced.
-  const stale = (path: string) => changedAt(sessionId, path).some((at) => (listingAt(parentOf(path)) ?? -1) < at);
+  // Until the folder holding a changed entry is listed again, a row at or below that entry may show what the change
+  // moved away or replaced, and a folder listed since may be reached through a link that took its place.
+  const stale = (path: string) =>
+    changedAt(sessionId, path).some((change) => (listingAt(parentOf(change.path)) ?? -1) < change.at);
   const writableRow = (row: TreeRow) => writable(row.path) && !row.unlisted && !stale(row.path);
 
   const startCreate = (kind: "file" | "dir", parent: string) => {
@@ -269,7 +271,8 @@ function ProjectTree({
   const changedSincePicked = (path: string, picked: number) => {
     if (!stale(path) && !changedSince(sessionId, path, picked)) return false;
     toastBus.handler?.error(`${path} changed since you picked it. Check it and try again.`);
-    load(parentOf(path));
+    for (const folder of new Set([parentOf(path), ...changedAt(sessionId, path).map((c) => parentOf(c.path))]))
+      load(folder);
     return true;
   };
 
@@ -404,9 +407,13 @@ function ProjectTree({
     if (refusal) toastBus.handler?.error(refusal);
   };
 
+  // Listing an out-of-date folder row could list what took its place under its path.
+  const staleFolder = (row: TreeRow) => !row.expanded && changedSincePicked(row.path, answeredSoFar());
+
   const activate = (row: TreeRow) => {
     if (row.kind === "symlink") return void openLink(row.path);
     if (row.kind !== "dir") return onOpenFile(row.path);
+    if (staleFolder(row)) return;
     // A filtered folder match opens in the tree, which the filter would hide.
     if (query) {
       setFilter("");
@@ -419,7 +426,7 @@ function ProjectTree({
     if (e.key === "ArrowDown") focus(i + 1);
     else if (e.key === "ArrowUp") focus(i - 1);
     else if (row.kind === "dir" && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
-      setOpen(row.path, e.key === "ArrowRight");
+      if (e.key === "ArrowLeft" || !staleFolder(row)) setOpen(row.path, e.key === "ArrowRight");
     } else if (writableRow(row) && e.key === "F2")
       setEditing({ kind: "rename", path: row.path, picked: answeredSoFar() });
     // A Mac laptop's delete key sends Backspace; Cmd+Backspace deletes, as in Finder.
