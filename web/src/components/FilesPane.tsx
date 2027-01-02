@@ -273,19 +273,22 @@ function ProjectTree({
     return true;
   };
 
-  // The Daemon moves through a link to a folder into where it points, which paths in this tree cannot follow, so a
-  // change there could pass for one elsewhere. A destination needs every folder on its way listed as a folder.
+  // The Daemon follows a link to a folder, which paths in this tree cannot, so a change there could pass for one
+  // elsewhere. A new or moved entry needs every folder on its way listed as a folder.
   const unlistedWay = (to: string) => {
     const parts = to.split("/").slice(0, -1);
     for (let i = 0; i < parts.length; i++) {
       const dir = parts.slice(0, i + 1).join("/");
       const kind = kinds.get(dir);
-      if (kind === "symlink") return `${dir} is a link to a folder. Move into the folder it points to.`;
+      if (kind === "symlink") return `${dir} is a link to a folder. Use the folder it points to instead.`;
       if (kind === "file") return `${dir} is a file, not a folder. Choose another name.`;
-      if (kind !== "dir")
-        return listingAt(parentOf(dir)) !== null
-          ? `There is no folder ${dir}. Create it first, then try again.`
-          : `Open ${dir} first, so the tree can check where the move lands.`;
+      if (kind === "dir" || (kind === undefined && listingAt(dir) !== null)) continue;
+      const parent = parentOf(dir);
+      const shown = status(parent);
+      if (shown === null) return `There is no folder ${dir}. Create it first, then try again.`;
+      if (shown === "truncated")
+        return `${parent || "The project folder"} lists only its first entries, so the tree cannot check ${dir}. Choose a folder it lists.`;
+      return `Open ${parent} first, so the tree can check where this lands.`;
     }
     return null;
   };
@@ -330,6 +333,8 @@ function ProjectTree({
     }
     const path = joinPath(edit.parent, name);
     if (busy(path)) return;
+    const refusal = unlistedWay(path);
+    if (refusal) return void toastBus.handler?.error(refusal);
     const open =
       edit.kind === "file"
         ? (deferOpen?.() ?? ((created: string | null) => created && onOpenFile(created)))
@@ -340,7 +345,7 @@ function ProjectTree({
       () => createSessionEntry(sessionId, path, edit.kind),
       (result) => {
         load(parentOf(path));
-        // Its folder may be one the tree never listed, so only the index shows it to the filter.
+        // The filter also searches the index.
         if (result.ok) reloadIndexes();
         open?.(result.ok ? path : null);
         if (!result.ok) return fail("create", "created", path, result);
