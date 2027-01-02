@@ -266,9 +266,12 @@ test("a Structured view save offers a note that appends to the draft without sub
   await spawnAcpAgentAndWait(serve.baseUrl, sessionId, 30_000, serve.home);
   await enableEditing(page, serve);
   await openFile(page, serve, title);
+  // The opened file covers the Agent in the main area; the Agent tab shows the composer and keeps the file open.
+  await page.getByTestId("main-view-tab-agent").click();
   const draft = composer(page);
   await expect(draft).toBeVisible();
   await draft.fill("existing prompt draft");
+  await page.getByTestId("main-view-tab-file").click();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByRole("textbox", { name: "Edit notes.txt" }).fill("changed in browser");
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -278,6 +281,7 @@ test("a Structured view save offers a note that appends to the draft without sub
   const replayUrl = `${serve.baseUrl}/api/sessions/${sessionId}/acp/replay?view=rows`;
   const before = await (await page.request.get(replayUrl)).json();
   await notify.click();
+  await page.getByTestId("main-view-tab-agent").click();
   await expect(draft).toHaveValue(
     "existing prompt draft\n\nI edited notes.txt in the file viewer. Please review the changes before continuing.",
   );
