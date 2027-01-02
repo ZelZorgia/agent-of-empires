@@ -281,7 +281,11 @@ function ProjectTree({
       const dir = parts.slice(0, i + 1).join("/");
       const kind = kinds.get(dir);
       if (kind === "symlink") return `${dir} is a link to a folder. Move into the folder it points to.`;
-      if (kind !== "dir") return `Open ${dir} first, so the tree can check where the move lands.`;
+      if (kind === "file") return `${dir} is a file, not a folder. Choose another name.`;
+      if (kind !== "dir")
+        return listingAt(parentOf(dir)) !== null
+          ? `There is no folder ${dir}. Create it first, then try again.`
+          : `Open ${dir} first, so the tree can check where the move lands.`;
     }
     return null;
   };
