@@ -135,7 +135,7 @@ describe("FilesPane", () => {
     [
       "through a link to a folder",
       "alias/new.txt",
-      "alias is a link to a folder. Use the folder it points to instead.",
+      "alias is a link, which the tree does not follow. Choose a folder it lists.",
     ],
     ["in a folder never opened", "a/b/new.txt", "Open a first, so the tree can check where this lands."],
     ["in a folder that is not there", "nope/new.txt", "There is no folder nope. Create it first, then try again."],
@@ -300,7 +300,9 @@ describe("FilesPane", () => {
       fireEvent.keyDown(screen.getByRole("textbox", { name: "New name" }), { key: "Enter" });
     };
     await rename("alias/note.txt");
-    expect(error).toHaveBeenLastCalledWith("alias is a link to a folder. Use the folder it points to instead.");
+    expect(error).toHaveBeenLastCalledWith(
+      "alias is a link, which the tree does not follow. Choose a folder it lists.",
+    );
     await rename("docs/sub/note.txt");
     expect(error).toHaveBeenLastCalledWith("Open docs first, so the tree can check where this lands.");
     expect(move).not.toHaveBeenCalled();

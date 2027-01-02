@@ -280,14 +280,17 @@ function ProjectTree({
     for (let i = 0; i < parts.length; i++) {
       const dir = parts.slice(0, i + 1).join("/");
       const kind = kinds.get(dir);
-      if (kind === "symlink") return `${dir} is a link to a folder. Use the folder it points to instead.`;
+      if (kind === "symlink") return `${dir} is a link, which the tree does not follow. Choose a folder it lists.`;
       if (kind === "file") return `${dir} is a file, not a folder. Choose another name.`;
       if (kind === "dir" || (kind === undefined && listingAt(dir) !== null)) continue;
       const parent = parentOf(dir);
+      const named = parent || "the project folder";
       const shown = status(parent);
       if (shown === null) return `There is no folder ${dir}. Create it first, then try again.`;
       if (shown === "truncated")
-        return `${parent || "The project folder"} lists only its first entries, so the tree cannot check ${dir}. Choose a folder it lists.`;
+        return `${named} lists only its first entries, so the tree cannot check ${dir}. Choose a folder it lists.`;
+      if (shown === "error" || !parent)
+        return `The tree could not load ${named} yet, so it cannot check where this lands. Try again once it loads.`;
       return `Open ${parent} first, so the tree can check where this lands.`;
     }
     return null;
